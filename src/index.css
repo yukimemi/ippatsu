@@ -1089,7 +1089,7 @@ body:has(.home) {
 /* Same height whatever is offered, so the hand never jumps under a thumb. */
 .actions {
   display: flex;
-  gap: 0.45rem;
+  gap: clamp(0.3rem, 1.4vw, 0.6rem);
   align-items: center;
   justify-content: center;
   height: 52px;
@@ -1097,8 +1097,8 @@ body:has(.home) {
 
 .actions .btn {
   flex: 0 1 auto;
-  min-width: 68px;
-  padding: 0 0.8rem;
+  min-width: 50px;
+  padding: 0 clamp(0.4rem, 2.6vw, 1.2rem);
   white-space: nowrap;
 }
 
@@ -1106,8 +1106,8 @@ body:has(.home) {
   line-height: 1.3;
 }
 
-.btn-win {
-  min-width: 104px;
+.actions .btn-win {
+  min-width: 76px;
   background: linear-gradient(180deg, #ff6a5e, #d3122f);
   box-shadow:
     0 4px 0 #6e0013,
@@ -1817,5 +1817,19 @@ body:has(.home) {
   .banner-band {
     animation-duration: 1ms;
     animation-delay: 0ms;
+  }
+}
+
+/* Room for every call at once on the smallest phones. */
+@media (max-width: 370px) {
+  .actions .btn {
+    min-width: 44px;
+    padding: 0 0.2rem;
+    font-size: 0.9rem;
+  }
+
+  .actions .btn-win {
+    min-width: 62px;
+    font-size: 1.1rem;
   }
 }

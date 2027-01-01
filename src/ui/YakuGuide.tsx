@@ -88,7 +88,9 @@ export function YakuGuide({ rules, onClose }: { rules: Rules; onClose: () => voi
         <h2>役の早見表</h2>
         <p className="hint">3枚組を4つと、頭(同じ牌2枚)でできあがり。あがるには、役が1つは必要です。ドラは役になりません。</p>
         {GUIDE.map(({ title, entries }) => {
-          const shown = entries.filter((e) => e.when?.(rules) ?? true);
+          const shown = entries
+            .filter((e) => e.when?.(rules) ?? true)
+            .map((e) => (e.name === "タンヤオ" && !rules.openTanyao ? { ...e, open: null } : e));
           return (
             shown.length > 0 && (
               <section key={title}>

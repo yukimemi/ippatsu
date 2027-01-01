@@ -331,6 +331,18 @@ describe("table", () => {
     expect(plain).toMatchObject({ dealer: 1, honba: 1 });
   });
 
+  it("asks only about wins once four kans have been called", () => {
+    const hands = [JUNK.replace("147m", "369m"), "44m19p19s1234567z", ready, JUNK.replace("147m", "258m")];
+    for (const abort of [true, false]) {
+      const game = table(hands, "4m", { abort });
+      game.seats[2].melds = ["111m", "999m"].map((t) => ({ type: "closedKan", tiles: [...tiles(t), 0], from: 2 }));
+      game.seats[3].melds = ["111p", "999p"].map((t) => ({ type: "closedKan", tiles: [...tiles(t), 0], from: 3 }));
+      must(discard(game, 0, game.drawn!, false));
+      if (abort) expect(game.outcome?.draw).toBe("四開槓");
+      else expect(waitingSeats(game)).toEqual([1]);
+    }
+  });
+
   it("turns indicators into the right dora", () => {
     const at = (text: string, players = 4) => doraOf(parseKinds(text)[0] * 4, players);
     expect([at("9p"), at("4z"), at("7z"), at("1m", 3), at("9m", 3)]).toEqual([...parseKinds("1p1z5z9m1m")]);

@@ -272,6 +272,9 @@ const isFirstTurn = (game: Game, seat: number) => !game.called && game.seats[sea
 
 const kansOf = (seat: Seat) => seat.melds.filter((m) => m.tiles.length === 4).length;
 const totalKans = (game: Game) => game.seats.reduce((n, seat) => n + kansOf(seat), 0);
+/** Four kans between them end the hand; one player alone may go on for the limit hand. */
+const isFourKans = (game: Game) =>
+  game.rules.abort && totalKans(game) === MAX_KANS && !game.seats.some((s) => kansOf(s) === MAX_KANS);
 
 /** Takes the next tile, or a replacement from the other end. */
 function draw(game: Game, seat: number, replacement = false): GameEvent[] {
@@ -394,7 +397,8 @@ function pickTwo(hand: readonly Tile[], first: Kind, second: Kind): Tile[][] {
 /** Opens the floor for the offered tile; whoever cannot use it is not asked. */
 function offer(game: Game, by: number, tile: Tile, kan?: "closed" | "added") {
   const kind = kindOf(tile);
-  const last = tilesLeft(game) === 0;
+  // After either, the hand ends with this tile unless somebody wins off it.
+  const last = tilesLeft(game) === 0 || isFourKans(game);
   const claims: Claim[] = [];
   game.seats.forEach((seat, index) => {
     if (index === by) return;
@@ -555,7 +559,7 @@ function acceptRiichi(game: Game, seat: number) {
 function abortReason(game: Game): string | null {
   const { rules, seats } = game;
   if (!rules.abort) return null;
-  if (totalKans(game) === MAX_KANS && !seats.some((s) => kansOf(s) === MAX_KANS)) return "四開槓";
+  if (isFourKans(game)) return "四開槓";
   if (seats.length < 4) return null;
   if (seats.every((s) => s.riichi !== "none")) return "四家立直";
   const first = kindOf(seats[0].river[0]?.tile ?? 0);

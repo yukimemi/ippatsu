@@ -66,7 +66,7 @@ export function Table({ client, snapshot }: { client: RoomClient; snapshot: Snap
           ) : acting ? (
             <Turn table={table} picked={picked !== null && (usable?.has(picked) ?? false)} riichi={me?.riichi ?? false} onDeclare={() => setDeclaring(true)} onSend={send} />
           ) : (
-            <Waiting table={table} names={new Map(view.players.map((p) => [p.id, p.name]))} you={view.you} />
+            <Waiting table={table} busy={busy} names={new Map(view.players.map((p) => [p.id, p.name]))} you={view.you} />
           )}
         </div>
         <Hand tiles={hand} drawn={drawn} picked={picked} usable={usable} numbered={assist} dora={dora} deal={deal} onTap={tap} />
@@ -84,9 +84,19 @@ export function Table({ client, snapshot }: { client: RoomClient; snapshot: Snap
   );
 }
 
-function Waiting({ table, names, you }: { table: TableView; names: Map<string, string>; you: string }) {
+function Waiting({
+  table,
+  busy,
+  names,
+  you,
+}: {
+  table: TableView;
+  busy: boolean;
+  names: Map<string, string>;
+  you: string;
+}) {
   const [other] = table.waitingFor.filter((id) => id !== you);
-  return <p className="prompt prompt-quiet">{other ? `${names.get(other)} の番` : "…"}</p>;
+  return <p className="prompt prompt-quiet">{other ? `${names.get(other)} の番` : table.waitingFor.length || busy ? "…" : "だれかが考え中…"}</p>;
 }
 
 function Turn({
@@ -130,7 +140,7 @@ function Turn({
       )}
       {nine && (
         <button type="button" className="btn" onClick={() => onSend({ t: "nine" })}>
-          九種九牌で流す
+          九種九牌
         </button>
       )}
       {riichi ? (
