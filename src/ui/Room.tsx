@@ -1,0 +1,240 @@
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { canSound, onAudioState } from "../audio/engine.ts";
+import type { Banner } from "../fx/director.ts";
+import { particles } from "../fx/particles.ts";
+import type { Denial } from "../game/protocol.ts";
+import type { RoomClient } from "../net/roomClient.ts";
+import { AUDIO_OFFSET_LIMIT, setPrefs, usePrefs } from "../prefs.ts";
+import { Lobby } from "./Lobby.tsx";
+import { Paused } from "./Paused.tsx";
+import { Result } from "./Result.tsx";
+import { SyncTools } from "./SyncTools.tsx";
+import { Table } from "./Table.tsx";
+import { TileSheet } from "./Tile.tsx";
+import { YakuGuide } from "./YakuGuide.tsx";
+
+const NOTICES: Partial<Record<Denial, string>> = {
+  notYourTurn: "まだあなたの番ではありません",
+  badTile: "その牌は使えません",
+  barred: "鳴いた牌はすぐには捨てられません",
+  notReady: "まだできません",
+  tooLate: "ひと足遅かった!",
+  roomFull: "この部屋は満員です",
+  tooFew: "2台以上のスマホで使えます",
+  tooMany: "人数がルールより多いので始められません",
+  notHost: "親だけが操作できます",
+  paused: "中断中です",
+  playing: "勝負を中断してから試してください",
+  tuning: "いま音を合わせているところです",
+};
+
+export function Room({ client }: { client: RoomClient }) {
+  const snapshot = useSyncExternalStore(client.subscribe, client.getSnapshot);
+  const { bgmVolume } = usePrefs();
+  const [panel, setPanel] = useState(false);
+  const [guide, setGuide] = useState(false);
+  const { view, banner, notice, status, tuning } = snapshot;
+  const online = status === "online";
+  const audible = bgmVolume > 0;
+
+  // A muted or sleeping phone hands its instrument to somebody else.
+  const performing = useSyncExternalStore(onAudioState, canSound) && audible;
+  useEffect(() => {
+    if (online) client.setSound(performing);
+  }, [client, online, performing]);
+
+  useWakeLock();
+
+  const playing = view?.phase === "play";
+  return (
+    <div
+      className="room"
+      data-pinch={playing && view.bgm.track === "pinch"}
+    >
+      <TileSheet />
+      <div className="rays" />
+      <div id="stage" className="stage">
+        <header className="bar">
+          <span className="bar-code">#{client.code}</span>
+          {!online && <span className="bar-status">再接続中…</span>}
+          <span className="bar-gap" />
+          {view && (
+            <button type="button" className="icon icon-text" onClick={() => setGuide(true)}>
+              役
+            </button>
+          )}
+          {playing && !view.paused && (
+            <button type="button" className="icon" aria-label="中断" onClick={() => client.send({ t: "pause" })}>
+              ⏸
+            </button>
+          )}
+          <button type="button" className="icon" aria-label="設定" onClick={() => setPanel(true)}>
+            {audible ? "🔊" : "🔇"}
+          </button>
+        </header>
+        <main>
+          {!view ? (
+            <p className="prompt">部屋に入っています…</p>
+          ) : view.phase === "lobby" ? (
+            <Lobby client={client} view={view} tuning={tuning?.live ?? false} />
+          ) : view.phase === "result" ? (
+            <Result client={client} view={view} />
+          ) : (
+            <Table client={client} snapshot={snapshot} />
+          )}
+        </main>
+      </div>
+      <div id="flights" className="flights" />
+      <div id="flash" className="flash" />
+      <ParticleCanvas />
+      {banner && <BannerView key={banner.key} banner={banner} />}
+      {view?.paused && <Paused client={client} view={view} by={view.paused.by} />}
+      {notice && NOTICES[notice.reason] && (
+        <p key={notice.key} className="toast" role="status">
+          {NOTICES[notice.reason]}
+        </p>
+      )}
+      {panel && (
+        <Settings client={client} tuning={tuning?.live ?? false} onClose={() => setPanel(false)} />
+      )}
+      {guide && view && <YakuGuide rules={view.rules} onClose={() => setGuide(false)} />}
+      {tuning && (
+        <p key={tuning.key} className="toast toast-wide" data-live={tuning.live} role="status">
+          {tuning.text}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function BannerView({ banner }: { banner: Banner }) {
+  const { size, tone, text, sub, ms } = banner;
+  return (
+    <div className={`banner banner-${size} tone-${tone}`} style={{ animationDuration: `${ms}ms` }} role="status">
+      <div className="banner-band" />
+      <p className="banner-text" data-long={text.length > 4}>
+        {[...text].map((char, i) => (
+          <span key={i} style={{ animationDelay: `${i * 45}ms` }}>
+            {char}
+          </span>
+        ))}
+      </p>
+      {sub && <p className="banner-sub">{sub}</p>}
+    </div>
+  );
+}
+
+function ParticleCanvas() {
+  return <canvas className="particles" ref={(canvas) => (canvas ? particles.attach(canvas) : undefined)} />;
+}
+
+function Settings({
+  client,
+  tuning,
+  onClose,
+}: {
+  client: RoomClient;
+  tuning: boolean;
+  onClose: () => void;
+}) {
+  const { bgmVolume, seVolume, audioOffset, assist } = usePrefs();
+  return (
+    <dialog
+      className="settings"
+      ref={(el) => el?.showModal()}
+      onClose={onClose}
+      onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}
+    >
+      <div>
+        <label className="rule">
+          <span>
+            <b>おたすけ表示</b>
+            <small>待ち牌や「あと何枚」を出し、手牌に数字をつける</small>
+          </span>
+          <input
+            type="checkbox"
+            role="switch"
+            className="switch"
+            checked={assist}
+            onChange={(e) => setPrefs({ assist: e.target.checked })}
+          />
+        </label>
+        <h2>このスマホの音</h2>
+        <Slider label="BGM" value={bgmVolume} min={0} max={1} step={0.05} show={`${Math.round(bgmVolume * 100)}%`} onChange={(v) => setPrefs({ bgmVolume: v })} />
+        <Slider label="効果音" value={seVolume} min={0} max={1} step={0.05} show={`${Math.round(seVolume * 100)}%`} onChange={(v) => setPrefs({ seVolume: v })} />
+        <Slider
+          label="タイミング"
+          value={audioOffset}
+          min={-AUDIO_OFFSET_LIMIT}
+          max={AUDIO_OFFSET_LIMIT}
+          step={1}
+          show={audioOffset === 0 ? "自動" : `${Math.abs(audioOffset)}ms ${audioOffset > 0 ? "早く" : "遅く"}`}
+          onChange={(v) => setPrefs({ audioOffset: v })}
+        />
+        <p className="hint">ほかのスマホより遅れて聞こえたら右へ、先に鳴ったら左へ。</p>
+        {/* The dialog sits above the progress message, so get out of its way. */}
+        <SyncTools client={client} busy={tuning} onTune={onClose} />
+        <form method="dialog" className="buttons">
+          <button
+            type="button"
+            className="btn btn-pass"
+            onClick={() => {
+              if (confirm("部屋から出ますか?")) client.send({ t: "leave" });
+            }}
+          >
+            部屋を出る
+          </button>
+          <button type="submit" className="btn btn-go">
+            閉じる
+          </button>
+        </form>
+      </div>
+    </dialog>
+  );
+}
+
+function Slider({
+  label,
+  show,
+  onChange,
+  ...range
+}: {
+  label: string;
+  show: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <label className="slider">
+      <b>{label}</b>
+      <input type="range" {...range} onChange={(e) => onChange(Number(e.target.value))} />
+      <output>{show}</output>
+    </label>
+  );
+}
+
+/** Keeps the screen on; the lock is dropped whenever the page is hidden. */
+function useWakeLock() {
+  useEffect(() => {
+    let sentinel: WakeLockSentinel | null = null;
+    const acquire = () => {
+      if (!document.hidden)
+        navigator.wakeLock?.request("screen").then(
+          (lock) => {
+            sentinel = lock;
+          },
+          // Refused on low battery; the game works without it.
+          () => {},
+        );
+    };
+    acquire();
+    document.addEventListener("visibilitychange", acquire);
+    return () => {
+      document.removeEventListener("visibilitychange", acquire);
+      void sentinel?.release();
+    };
+  }, []);
+}

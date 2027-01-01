@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs><radialGradient id="felt" cy=".35" r=".8"><stop stop-color="#1d7f59" /><stop offset="1" stop-color="#062318" /></radialGradient></defs>
+  <path fill="url(#felt)" d="M0 0h512v512H0z" />
+  <g fill="#ffd75e" opacity=".5"><path d="M256 256L216-180h80z" transform="rotate(0 256 256)" /><path d="M256 256L216-180h80z" transform="rotate(45 256 256)" /><path d="M256 256L216-180h80z" transform="rotate(90 256 256)" /><path d="M256 256L216-180h80z" transform="rotate(135 256 256)" /><path d="M256 256L216-180h80z" transform="rotate(180 256 256)" /><path d="M256 256L216-180h80z" transform="rotate(225 256 256)" /><path d="M256 256L216-180h80z" transform="rotate(270 256 256)" /><path d="M256 256L216-180h80z" transform="rotate(315 256 256)" /></g>
+  <g transform="rotate(-9 256 256)">
+    <rect x="150" y="96" width="212" height="320" rx="34" fill="#000" opacity=".35" transform="translate(12 18)" />
+    <rect x="150" y="96" width="212" height="320" rx="34" fill="#12805a" />
+    <rect x="150" y="96" width="212" height="300" rx="34" fill="#fffdf4" />
+    <circle cx="256" cy="246" r="82" fill="#c8102e" />
+    <circle cx="256" cy="246" r="54" fill="none" stroke="#fffdf4" stroke-width="15" />
+    <circle cx="256" cy="246" r="21" fill="#fffdf4" />
+  </g>
+</svg>
