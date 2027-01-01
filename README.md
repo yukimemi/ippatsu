@@ -35,15 +35,6 @@
 - 役満は重なれば加算する。四暗刻単騎などのダブル扱いと、責任払い(パオ)はない
 - 西入はない
 
-## 遊ぶ
-
-```sh
-pnpm install
-pnpm play      # ビルドして http://<PCのIP>:8787 で公開
-```
-
-同じ Wi-Fi のスマホから開ける。`http` では PWA のインストールと画面の消灯防止が効かないので、普段使いには公開する。
-
 ## 公開する
 
 `main` に入ると GitHub Actions が https://ippatsu.yukimemi.party に公開する(以前の https://ippatsu.oshilink.workers.dev も使える)。リポジトリのシークレット `CLOUDFLARE_API_TOKEN` が必要。
