@@ -572,7 +572,6 @@ function tableFor(room: RoomState, game: Game, id: string): TableView {
     sticks: game.sticks,
     left: tilesLeft(game),
     indicators: game.indicators.slice(0, game.shown),
-    turn: seats[turn].id,
     latest: newest === null ? null : seats[newest].id,
     options: seat >= 0 ? turnOptions(game, seat) : null,
     claim: claim ? { ron: claim.ron, pon: claim.pon, chi: claim.chi, kan: claim.kan, tile: offer!.tile } : null,

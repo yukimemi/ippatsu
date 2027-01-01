@@ -65,7 +65,6 @@ export interface TableView {
   /** Tiles still to be drawn. */
   left: number;
   indicators: Tile[];
-  turn: string;
   /** Whose last discard is the newest tile on the table. */
   latest: string | null;
   /** What you can do with your turn, if it is yours. */
