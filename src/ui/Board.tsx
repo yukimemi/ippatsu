@@ -16,7 +16,7 @@ export function Board({ view, table, spotlight }: { view: RoomView; table: Table
     seat,
     side: SIDES[seats.length][(i - mine + seats.length) % seats.length],
     player: view.players.find((p) => p.id === seat.id),
-    active: table.turn === seat.id && table.outcome === null,
+    active: table.waitingFor.includes(seat.id),
   }));
   return (
     <div className="board-wrap">
