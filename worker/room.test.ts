@@ -223,8 +223,8 @@ describe("room", () => {
 
     giveTurn(room, b).drawn = drawn;
     // The next choice can open before or after the grace period has expired.
-    room.openedAt = Math.max(room.busyUntil, droppedAt + (phase === "turn" ? 19_000 : 25_000));
-    const takeover = phase === "turn" ? droppedAt + 20_000 : room.openedAt;
+    room.openedAt = Math.max(room.busyUntil, droppedAt + (phase === "turn" ? 59_000 : 65_000));
+    const takeover = phase === "turn" ? droppedAt + 60_000 : room.openedAt;
     expect(nextAction(room)).toMatchObject({ seat: bSeat, at: takeover, why: "dropped" });
     expect(tick(room, takeover - 1, () => 0)).toBeNull();
     expect(tick(room, takeover, () => 0)?.events[0]).toMatchObject({ type: "riichi", by: b });
