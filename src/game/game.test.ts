@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { seeded } from "../../scripts/demo/seeded.ts";
+import { seeded } from "./seeded.ts";
 import { actForSeat } from "./bot.ts";
 import {
   answer,

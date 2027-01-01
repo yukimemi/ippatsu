@@ -6,6 +6,8 @@
   <img src="assets/demo.gif" alt="2台のスマホで麻雀を打つ様子。パパがリーチをかけると両方の画面が同時に赤く染まり、一巡以内にあがって「一発!!」。役と点数が自動で並ぶ。" width="792">
 </p>
 
+> **[yukimemi.party](https://yukimemi.party) に引っ越しました。** 同じ部屋のままほかのゲームにも替えられます。続きは [yukimemi/party](https://github.com/yukimemi/party) で。このアプリは、前からある部屋の続きのためだけに残しています。
+
 スマホを持ち寄って打つ麻雀の PWA。1人が部屋をつくり、残りは QR コードか4桁の番号で参加する。
 
 - 4人打ちと3人打ち。足りない席は CPU が座り、あとから来た人は CPU と交代できる
@@ -33,15 +35,6 @@
 - 役満は重なれば加算する。四暗刻単騎などのダブル扱いと、責任払い(パオ)はない
 - 西入はない
 
-## 遊ぶ
-
-```sh
-pnpm install
-pnpm play      # ビルドして http://<PCのIP>:8787 で公開
-```
-
-同じ Wi-Fi のスマホから開ける。`http` では PWA のインストールと画面の消灯防止が効かないので、普段使いには公開する。
-
 ## 公開する
 
 `main` に入ると GitHub Actions が https://ippatsu.yukimemi.party に公開する(以前の https://ippatsu.oshilink.workers.dev も使える)。リポジトリのシークレット `CLOUDFLARE_API_TOKEN` が必要。
@@ -61,8 +54,6 @@ pnpm dev          # 画面 (/api は上に中継)
 pnpm lint && pnpm build && pnpm test
 ```
 
-上の GIF は `pnpm build && pnpm demo` で撮り直せる(ffmpeg が必要。ブラウザがなければ先に `pnpm exec playwright-core install chromium`)。`main` の画面やルールが変わると、GitHub Actions が撮り直して PR を出す。
-
 | 場所 | 中身 |
 |---|---|
 | `src/game/` | 牌、手の形、役と符、進行、CPU。画面とサーバーの両方が使う |
@@ -71,6 +62,5 @@ pnpm lint && pnpm build && pnpm test
 | `src/net/` | 接続と時計合わせ |
 | `src/audio/` | 合成音源、BGM、効果音 |
 | `src/fx/` | 演出 |
-| `scripts/demo/` | README の GIF の録画。`story.ts` が見せ場を決める |
 
 部屋・通信・音の同期は [kakumei](https://github.com/yukimemi/kakumei) と [rasuichi](https://github.com/yukimemi/rasuichi) から移したもの。
