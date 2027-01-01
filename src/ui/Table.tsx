@@ -1,8 +1,9 @@
 import { type CSSProperties, useEffect, useState } from "react";
-import type { ClaimView, ClientMessage, RoomView, SeatView, TableView } from "../game/protocol.ts";
+import { type Outlook, outlookOf } from "../game/outlook.ts";
+import type { ClaimView, ClientMessage, SeatView, TableView } from "../game/protocol.ts";
 import { countKinds, shantenOf, waitsOf } from "../game/shape.ts";
-import { doraOf, EAST, kindName, kindOf, type Tile } from "../game/tiles.ts";
-import { evaluate, isConcealed } from "../game/yaku.ts";
+import { doraOf, EAST, type Kind, kindName, kindOf, type Tile } from "../game/tiles.ts";
+import { isConcealed } from "../game/yaku.ts";
 import type { RoomClient, Snapshot } from "../net/roomClient.ts";
 import { usePrefs } from "../prefs.ts";
 import { Board } from "./Board.tsx";
@@ -11,7 +12,7 @@ import { OutcomeSheet } from "./Outcome.tsx";
 import { TileFace } from "./Tile.tsx";
 
 export function Table({ client, snapshot }: { client: RoomClient; snapshot: Snapshot }) {
-  const { assist } = usePrefs();
+  const { assist, showYaku } = usePrefs();
   const [chosen, setPicked] = useState<Tile | null>(null);
   const [declaring, setDeclaring] = useState(false);
   const { view, busy } = snapshot;
@@ -42,7 +43,28 @@ export function Table({ client, snapshot }: { client: RoomClient; snapshot: Snap
     if (picked !== tile) return setPicked(tile);
     send({ t: "discard", tile, riichi: declaring });
   };
-  const dora = assist ? table.indicators.map((t) => doraOf(t, table.seats.length)) : [];
+  const dora = table.indicators.map((t) => doraOf(t, table.seats.length));
+
+  // The hand as it stands, or as it would be once the picked tile is gone.
+  const full = held.length % 3 === 2;
+  const gone = full ? (me?.riichi ? drawn : picked) : null;
+  const rest = gone === null ? hand : held.filter((t) => t !== gone);
+  const waits = me && rest.length % 3 === 1 ? waitsOf(rest, me.melds.length, me.melds.flatMap((m) => m.tiles)) : [];
+  const won = options?.tsumo && (gone === null || me?.riichi) ? drawn : null;
+  const outlook =
+    me &&
+    outlookOf({
+      hand: won !== null || (gone === null && !waits.length) ? held : rest,
+      melds: me.melds,
+      waits,
+      won,
+      seatWind: me.wind,
+      roundWind: EAST + table.wind,
+      riichi: me.riichi,
+      dora,
+      norths: me.norths.length,
+      rules: view.rules,
+    });
   const deal = `${view.round}:${table.wind}:${table.dealer}:${table.honba}`;
 
   return (
@@ -52,7 +74,10 @@ export function Table({ client, snapshot }: { client: RoomClient; snapshot: Snap
         {table.deadline !== null && !busy && (
           <Fuse key={table.deadline} ms={table.deadline - client.clock.now()} />
         )}
-        {assist && me && <Hint view={view} table={table} me={me} held={held} picked={picked} />}
+        {assist && me && (
+          <Hint table={table} me={me} held={held} gone={gone} waits={waits} yakuless={outlook?.yakuless ?? false} />
+        )}
+        {showYaku && outlook && <YakuSoFar outlook={outlook} />}
         <div className="actions">
           {claim && !busy ? (
             <Claims key={claim.tile} claim={claim} onSend={send} />
@@ -69,7 +94,7 @@ export function Table({ client, snapshot }: { client: RoomClient; snapshot: Snap
             <Waiting table={table} busy={busy} names={new Map(view.players.map((p) => [p.id, p.name]))} you={view.you} />
           )}
         </div>
-        <Hand tiles={hand} drawn={drawn} picked={picked} usable={usable} numbered={assist} dora={dora} deal={deal} onTap={tap} />
+        <Hand tiles={hand} drawn={drawn} picked={picked} usable={usable} numbered={assist} dora={assist ? dora : []} deal={deal} onTap={tap} />
         <button
           type="button"
           className="quiet"
@@ -218,28 +243,51 @@ function Claims({ claim, onSend }: { claim: ClaimView; onSend: (message: ClientM
   );
 }
 
+/** The yaku in the hand so far. Always one line, so the hand never jumps under a thumb. */
+function YakuSoFar({ outlook: { sure, maybe, bonus } }: { outlook: Outlook }) {
+  return (
+    <p className="yaku-line">
+      <b>今の役</b>
+      {!sure.length && !maybe.length && <small>まだなし</small>}
+      {sure.map(({ name, han }) => (
+        <span key={name} className="yaku-chip">
+          {name} <small>{han === null ? "役満" : `${han}翻`}</small>
+        </span>
+      ))}
+      {maybe.map(({ name }) => (
+        <span key={name} className="yaku-chip" data-maybe="true">
+          {name}?
+        </span>
+      ))}
+      {bonus.map(({ name, han }) => (
+        <span key={name} className="yaku-bonus">
+          {name}
+          {han}
+        </span>
+      ))}
+    </p>
+  );
+}
+
 /** What the hand is waiting for, or would be once the picked tile is gone. */
 function Hint({
-  view,
   table,
   me,
   held,
-  picked,
+  gone,
+  waits,
+  yakuless,
 }: {
-  view: RoomView;
   table: TableView;
   me: SeatView;
   held: readonly Tile[];
-  picked: Tile | null;
+  gone: Tile | null;
+  waits: readonly Kind[];
+  yakuless: boolean;
 }) {
-  const { hand, drawn, seats, indicators } = table;
-  const calls = me.melds.length;
-  const full = held.length % 3 === 2;
-  const gone = full ? (me.riichi ? drawn : picked) : null;
-  const rest = gone === null ? hand : held.filter((t) => t !== gone);
-  const waits = rest.length % 3 === 1 ? waitsOf(rest, calls, me.melds.flatMap((m) => m.tiles)) : [];
+  const { seats, indicators } = table;
   if (!waits.length) {
-    const shanten = shantenOf(countKinds(held), calls);
+    const shanten = shantenOf(countKinds(held), me.melds.length);
     return (
       <p className="hint-line">
         {shanten > 0 ? `あと${shanten}枚でテンパイ` : shanten < 0 ? "あがりの形!" : gone === null ? "テンパイ!" : "これを捨てるとテンパイがくずれる"}
@@ -257,31 +305,9 @@ function Hint({
     ]),
   ]);
   const spoiled =
-    full && !me.riichi
+    held.length % 3 === 2 && !me.riichi
       ? [...me.river.map((d) => d.tile), ...(gone === null ? [] : [gone])].some((t) => waits.includes(kindOf(t)))
       : table.furiten;
-  const worthless = waits.every((kind) => {
-    const tile = kind * 4 + 1;
-    return !evaluate({
-      hand: [...rest, tile],
-      melds: me.melds,
-      tile,
-      tsumo: false,
-      seatWind: me.wind,
-      roundWind: EAST + table.wind,
-      riichi: me.riichi ? "riichi" : "none",
-      ippatsu: false,
-      rinshan: false,
-      chankan: false,
-      last: false,
-      first: false,
-      onRiichiTile: false,
-      dora: [],
-      ura: [],
-      norths: 0,
-      rules: view.rules,
-    });
-  });
   return (
     <p className="hint-line">
       <b>{gone !== null && !me.riichi ? "捨てると待ち" : "待ち"}</b>
@@ -292,7 +318,7 @@ function Hint({
         </span>
       ))}
       {spoiled && <em>フリテン</em>}
-      {worthless && <em>{isConcealed(me.melds) ? "役なし(リーチかツモで)" : "役なし"}</em>}
+      {yakuless && <em>{isConcealed(me.melds) ? "役なし(リーチかツモで)" : "役なし"}</em>}
     </p>
   );
 }

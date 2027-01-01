@@ -14,6 +14,7 @@ import {
   turnOptions,
   waitingSeats,
 } from "./engine.ts";
+import { outlookOf } from "./outlook.ts";
 import { DEFAULT_RULES, type Rules, RULE_GROUPS } from "./rules.ts";
 import { countKinds, shantenOf, waitsOf } from "./shape.ts";
 import { byKind, doraOf, kindOf, parseKinds, type Tile, tileSet } from "./tiles.ts";
@@ -58,6 +59,68 @@ function value(text: string, over: Partial<WinContext> = {}) {
 }
 
 const waits = (text: string) => waitsOf(tiles(text), (13 - parseKinds(text).length) / 3);
+
+/** Names of the yaku a hand in progress shows; South seat in the east round. */
+function outlook(text: string, over: Partial<Parameters<typeof outlookOf>[0]> = {}) {
+  const hand = tiles(text);
+  const melds = over.melds ?? [];
+  const { sure, maybe, bonus, yakuless } = outlookOf({
+    hand,
+    melds,
+    waits: hand.length % 3 === 1 ? waitsOf(hand, melds.length, melds.flatMap((m) => m.tiles)) : [],
+    won: null,
+    seatWind: 28,
+    roundWind: 27,
+    riichi: false,
+    dora: [],
+    norths: 0,
+    rules: DEFAULT_RULES,
+    ...over,
+  });
+  const names = (lines: typeof sure) => lines.map((l) => l.name);
+  return { sure: names(sure), maybe: names(maybe), bonus: bonus.map((l) => `${l.name}${l.han}`), yakuless };
+}
+
+describe("the yaku so far", () => {
+  it("separates yaku every wait gives from those only some do", () => {
+    // 1m leaves tanyao out, 4m keeps it; pinfu holds either way.
+    expect(outlook("23m456m345p678p55s")).toMatchObject({ sure: ["平和"], maybe: ["タンヤオ"], yakuless: false });
+  });
+
+  it("calls a ready hand yakuless until riichi or a self-draw", () => {
+    const hand = "13m789m234p678p55s";
+    expect(outlook(hand)).toMatchObject({ sure: [], maybe: [], yakuless: true });
+    expect(outlook(hand, { riichi: true })).toMatchObject({ sure: ["リーチ"], yakuless: false });
+    const full = tiles("13m789m234p678p55s2m");
+    expect(outlook("", { hand: full, won: full.at(-1)! }).sure).toEqual(["門前清自摸和"]);
+  });
+
+  it("counts honour triplets before the hand is ready, but no stranger's wind", () => {
+    expect(outlook("147m258p3s222z666z").sure).toEqual(["自風 南", "發"]);
+    expect(outlook("147m258p3s333z55z1m").sure).toEqual([]);
+    expect(outlook("147m258p3699s", { melds: [meld("pon", "555z")] }).sure).toEqual(["白"]);
+  });
+
+  it("shows what the tiles are heading for", () => {
+    expect(outlook("1357999m1133z22z").maybe).toEqual(["混一色"]);
+    expect(outlook("2468m2468p24688s").maybe).toEqual(["タンヤオ"]);
+    expect(outlook("1199m3377p55s147s").maybe).toEqual(["七対子"]);
+    const open = { melds: [meld("chi", "234s")] };
+    expect(outlook("2468m2468p68s", open).maybe).toEqual(["タンヤオ"]);
+    expect(outlook("2468m2468p68s", { ...open, rules: { ...DEFAULT_RULES, openTanyao: false } }).maybe).toEqual([]);
+  });
+
+  it("keeps dora apart from yaku", () => {
+    const hand = [...tiles("13m789m234p678p5s"), 138];
+    const waits = waitsOf(hand, 0);
+    expect(outlook("", { hand, waits, dora: [8, 8], norths: 1 })).toEqual({
+      sure: [],
+      maybe: [],
+      bonus: ["ドラ2", "赤ドラ1", "北ドラ1"],
+      yakuless: true,
+    });
+  });
+});
 
 describe("shape", () => {
   it("counts the steps to a ready hand", () => {

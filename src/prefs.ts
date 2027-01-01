@@ -12,6 +12,8 @@ export interface Prefs {
   audioOffset: number;
   /** Shows what the hand waits for, and digits on the tiles. */
   assist: boolean;
+  /** Shows the yaku in the hand so far. */
+  showYaku: boolean;
   /** The room to offer on the home screen, or null after leaving it. */
   lastRoom: string | null;
 }
@@ -30,6 +32,7 @@ function load(): Prefs {
     seVolume: 0.9,
     audioOffset: 0,
     assist: true,
+    showYaku: true,
     lastRoom: null,
   };
   try {

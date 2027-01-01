@@ -1086,6 +1086,46 @@ body:has(.home) {
   align-items: center;
 }
 
+.yaku-line {
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+  height: 24px;
+  overflow-x: auto;
+  color: var(--muted);
+  font-size: 0.75rem;
+  white-space: nowrap;
+  scrollbar-width: none;
+}
+
+/* Centred while it fits, scrollable from the start once it does not. */
+.yaku-line > :first-child {
+  margin-left: auto;
+}
+
+.yaku-line > :last-child {
+  margin-right: auto;
+}
+
+.yaku-chip {
+  padding: 0 0.45rem;
+  border: 1px solid var(--jade);
+  border-radius: 99px;
+  color: var(--jade);
+  font-weight: 700;
+}
+
+.yaku-chip[data-maybe="true"] {
+  border-color: var(--line);
+  border-style: dashed;
+  color: var(--muted);
+}
+
+.yaku-bonus {
+  color: var(--accent);
+  font-weight: 700;
+}
+
 /* Same height whatever is offered, so the hand never jumps under a thumb. */
 .actions {
   display: flex;
@@ -1773,7 +1813,7 @@ body:has(.home) {
 
   .hand,
   .hand[data-rows="1"] {
-    --t: min((100vw - min(100dvh - 44px, 56vw) - 2.4rem) / 7.5, 74px, (100dvh - 200px) / 2.9);
+    --t: min((100vw - min(100dvh - 44px, 56vw) - 2.4rem) / 7.5, 74px, (100dvh - 224px) / 2.9);
   }
 
   .actions {
