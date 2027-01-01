@@ -172,18 +172,21 @@ function circumstances(ctx: WinContext, concealed: boolean): YakuLine[] {
 }
 
 /** Yaku any reading of the same tiles shares. */
-function tileYaku(ctx: WinContext, kinds: readonly Kind[], concealed: boolean): YakuLine[] {
+export function tileYaku(rules: Rules, kinds: readonly Kind[], concealed: boolean): YakuLine[] {
   const out: YakuLine[] = [];
-  if (kinds.every((k) => !isOrphan(k)) && (concealed || ctx.rules.openTanyao)) out.push({ name: "タンヤオ", han: 1 });
+  if (kinds.every((k) => !isOrphan(k)) && (concealed || rules.openTanyao)) out.push({ name: "タンヤオ", han: 1 });
   const suits = new Set(kinds.filter((k) => !isHonor(k)).map(suitOf));
   const honors = kinds.some(isHonor);
   if (suits.size === 1)
     out.push(honors ? { name: "混一色", han: concealed ? 3 : 2 } : { name: "清一色", han: concealed ? 6 : 5 });
   if (honors && suits.size > 0 && kinds.every(isOrphan)) out.push({ name: "混老頭", han: 2 });
-  if (ctx.rules.fiveGates && suits.size === 3 && kinds.some((k) => k >= 27 && k < WHITE) && kinds.some((k) => k >= WHITE))
+  if (rules.fiveGates && suits.size === 3 && kinds.some((k) => k >= 27 && k < WHITE) && kinds.some((k) => k >= WHITE))
     out.push({ name: "五門斉", han: 2 });
   return out;
 }
+
+const BONUS: readonly string[] = ["ドラ", "赤ドラ", "北ドラ", "裏ドラ"];
+export const isBonus = ({ name }: YakuLine) => BONUS.includes(name);
 
 /** Adds dora and the like, or gives up on a hand without a yaku. */
 function total(ctx: WinContext, yaku: YakuLine[], fu: number): HandValue | null {
@@ -213,7 +216,7 @@ function sevenPairs(ctx: WinContext, counts: readonly number[]): HandValue | nul
   if (kinds.every(isHonor)) limits.push("字一色");
   if (isWheels(ctx, counts)) limits.push("大車輪");
   if (limits.length || blessings(ctx).length) return limitHand(ctx, limits);
-  return total(ctx, [...circumstances(ctx, true), { name: "七対子", han: 2 }, ...tileYaku(ctx, kinds, true)], 25);
+  return total(ctx, [...circumstances(ctx, true), { name: "七対子", han: 2 }, ...tileYaku(ctx.rules, kinds, true)], 25);
 }
 
 const isWheels = (ctx: WinContext, counts: readonly number[]) =>
@@ -298,7 +301,7 @@ function standard(
     isOrphan(pair) &&
     blocks.every((b) => (b.type === "run" ? b.kind % 9 === 0 || b.kind % 9 === 6 : isOrphan(b.kind)));
   if (outside) add(true, kinds.some(isHonor) ? "混全帯幺九" : "純全帯幺九", (kinds.some(isHonor) ? 2 : 3) - less);
-  yaku.push(...tileYaku(ctx, kinds, concealed));
+  yaku.push(...tileYaku(ctx.rules, kinds, concealed));
 
   return total(ctx, yaku, fuOf(ctx, blocks, concealed, pinfu, pairFu, wait));
 }

@@ -137,7 +137,7 @@ function Settings({
   tuning: boolean;
   onClose: () => void;
 }) {
-  const { bgmVolume, seVolume, audioOffset, assist } = usePrefs();
+  const { bgmVolume, seVolume, audioOffset, assist, showYaku } = usePrefs();
   return (
     <dialog
       className="settings"
@@ -157,6 +157,19 @@ function Settings({
             className="switch"
             checked={assist}
             onChange={(e) => setPrefs({ assist: e.target.checked })}
+          />
+        </label>
+        <label className="rule">
+          <span>
+            <b>今の役</b>
+            <small>手牌についている役を出す。「?」はまだ決まっていない役</small>
+          </span>
+          <input
+            type="checkbox"
+            role="switch"
+            className="switch"
+            checked={showYaku}
+            onChange={(e) => setPrefs({ showYaku: e.target.checked })}
           />
         </label>
         <h2>このスマホの音</h2>
