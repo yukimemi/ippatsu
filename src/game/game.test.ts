@@ -9,6 +9,7 @@ import {
   type Game,
   isFuriten,
   nextHand,
+  play,
   startGame,
   turnOptions,
   waitingSeats,
@@ -262,6 +263,58 @@ describe("table", () => {
     const events = must(answer(game, 2, "pon", game.claims[1].pon[0]));
     expect(events).toEqual([{ type: "call", by: "c", from: "a", kind: "pon" }]);
     expect(game.turn).toBe(2);
+  });
+
+  const closedKanHands = ["111m246p358s1122z", "99m19p19s1234567z", "23m234456p789s55z", "467m258p369s1234z"];
+
+  it("lets only thirteen orphans rob a concealed kan before the dora and replacement", () => {
+    const game = table(closedKanHands, "1m");
+    const kind = parseKinds("1m")[0];
+    expect(game.seats[2].waits).toContain(kind);
+    const wallSize = game.wall.length;
+    expect(types(must(play(game, 0, { t: "kan", kind })))).toEqual(["kan"]);
+    expect(waitingSeats(game)).toEqual([1]);
+    expect(answer(game, 2, "ron", [])).toBe("tooLate");
+    const tile = game.offer!.tile;
+    expect(types(must(answer(game, 1, "ron", [])))).toEqual(["win", "value"]);
+    expect(game.outcome?.wins[0]).toMatchObject({
+      by: "b", from: "a", tile, points: 32_000, value: { yaku: [{ name: "国士無双", han: null }] },
+    });
+    expect(game.outcome?.indicators).toHaveLength(1);
+    expect(game.wall).toHaveLength(wallSize);
+    expect(game.seats[0].melds).toEqual([]);
+    expect(game.seats[0].hand.filter((t) => kindOf(t) === kind)).toHaveLength(3);
+  });
+
+  it("completes an unrobbed concealed kan without making ordinary waits furiten", () => {
+    const game = table(closedKanHands, "1m");
+    const kind = parseKinds("1m")[0];
+    const replacement = game.wall[0];
+    must(play(game, 0, { t: "kan", kind }));
+    expect(types(must(answer(game, 1, "pass", [])))).toEqual(["dora", "draw"]);
+    expect(game).toMatchObject({ phase: "turn", turn: 0, shown: 2, drawn: replacement, replaced: true });
+    expect(isFuriten(game.seats[1])).toBe(true);
+    expect(isFuriten(game.seats[2])).toBe(false);
+  });
+
+  it("does not offer a concealed kan to a furiten thirteen-orphans hand", () => {
+    const game = table(closedKanHands, "1m");
+    game.seats[1].missed = true;
+    expect(types(must(play(game, 0, { t: "kan", kind: parseKinds("1m")[0] })))).toEqual(["kan", "dora", "draw"]);
+    expect(waitingSeats(game)).toEqual([0]);
+  });
+
+  it("still lets an ordinary hand rob an added kan", () => {
+    const game = table(closedKanHands, "1m");
+    const kind = parseKinds("1m")[0];
+    const player = game.seats[0];
+    player.melds.push({ type: "pon", tiles: player.hand.filter((t) => kindOf(t) === kind), from: 3 });
+    player.hand = player.hand.filter((t) => kindOf(t) !== kind);
+    must(play(game, 0, { t: "kan", kind }));
+    expect(waitingSeats(game)).toEqual([1, 2]);
+    must(answer(game, 1, "pass", []));
+    must(answer(game, 2, "ron", []));
+    expect(game.outcome?.wins[0].value.yaku).toContainEqual({ name: "槍槓", han: 1 });
   });
 
   it("ends the hand when nobody is left to draw, and pays whoever was ready", () => {

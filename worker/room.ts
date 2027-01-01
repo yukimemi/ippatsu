@@ -429,8 +429,9 @@ export function nextAction(room: RoomState): NextAction | null {
       if (room.turnLimit) action.at = room.openedAt + limitOf(room);
       const player = room.players.find((p) => p.id === id)!;
       if (!player.connected) {
-        const limit = Math.max(room.openedAt, player.droppedAt) + DROPPED_MS;
-        if (limit < action.at) action = { seat, at: limit, why: "dropped" };
+        // The grace period runs from disconnection, not from each new choice.
+        const limit = Math.max(room.openedAt, player.droppedAt + DROPPED_MS);
+        if (limit <= action.at) action = { seat, at: limit, why: "dropped" };
       }
     }
     if (action.at < (soonest?.at ?? Infinity)) soonest = action;

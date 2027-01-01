@@ -1,5 +1,5 @@
 import type { Rules } from "./rules.ts";
-import { countKinds, shantenOf, splitHand, waitsOf } from "./shape.ts";
+import { countKinds, isThirteenOrphans, shantenOf, splitHand, waitsOf } from "./shape.ts";
 import {
   byKind,
   doraOf,
@@ -127,7 +127,7 @@ export interface Game {
   /** Kinds that may not be thrown right after calling for them. */
   barred: Kind[];
   claims: Claim[];
-  /** The tile on offer, and whether it was being added to a kan. */
+  /** The tile on offer, and whether it is from a kan rather than a discard. */
   offer: { tile: Tile; by: number; kan: boolean } | null;
   outcome: Outcome | null;
   /** Seats that have seen enough of the outcome. */
@@ -392,15 +392,17 @@ function pickTwo(hand: readonly Tile[], first: Kind, second: Kind): Tile[][] {
 }
 
 /** Opens the floor for the offered tile; whoever cannot use it is not asked. */
-function offer(game: Game, by: number, tile: Tile, kan: boolean) {
+function offer(game: Game, by: number, tile: Tile, kan?: "closed" | "added") {
   const kind = kindOf(tile);
   const last = tilesLeft(game) === 0;
   const claims: Claim[] = [];
   game.seats.forEach((seat, index) => {
     if (index === by) return;
     const claim: Claim = { seat: index, ron: false, pon: [], chi: [], kan: false, answer: null };
-    claim.ron =
-      seat.waits.includes(kind) && !isFuriten(seat) && valueFor(game, index, tile, false, kan) !== null;
+    if (seat.waits.includes(kind) && !isFuriten(seat))
+      claim.ron = kan === "closed"
+        ? seat.melds.length === 0 && isThirteenOrphans(countKinds([...seat.hand, tile]))
+        : valueFor(game, index, tile, false, kan === "added") !== null;
     if (!kan && !last && seat.riichi === "none" && !seat.quiet) {
       claim.pon = pickTwo(seat.hand, kind, kind);
       claim.kan = seat.hand.filter((t) => kindOf(t) === kind).length === 3 && totalKans(game) < MAX_KANS;
@@ -420,7 +422,7 @@ function offer(game: Game, by: number, tile: Tile, kan: boolean) {
     }
     if (claim.ron || claim.kan || claim.pon.length || claim.chi.length) claims.push(claim);
   });
-  Object.assign(game, { phase: "claim", offer: { tile, by, kan }, claims } satisfies Partial<Game>);
+  Object.assign(game, { phase: "claim", offer: { tile, by, kan: kan !== undefined }, claims } satisfies Partial<Game>);
 }
 
 /** Throwing back the tile just called, or its other end, is not allowed. */
@@ -466,7 +468,7 @@ export function discard(
   game.drawn = null;
   game.barred = [];
   events.push({ type: "discard", by, tile, drawn, riichi });
-  offer(game, seat, tile, false);
+  offer(game, seat, tile);
   return [...events, ...settle(game)];
 }
 
@@ -505,7 +507,18 @@ function settle(game: Game): GameEvent[] {
     (c) => c.ron && (game.rules.manyRon || !rons.length || distance(game, by, c.seat) < distance(game, by, rons[0].seat)),
   );
   if (awaited) return [];
-  if (rons.length) return finish(game, rons.map((c) => c.seat), by, tile, kan);
+  if (rons.length) {
+    if (kan) {
+      // A robbed concealed kan leaves the other three tiles in the declarer's hand.
+      const player = game.seats[by];
+      const meld = player.melds.at(-1);
+      if (meld?.type === "closedKan" && meld.tiles[0] === tile) {
+        player.melds.pop();
+        player.hand = [...player.hand, ...meld.tiles.slice(1)].sort(byKind);
+      }
+    }
+    return finish(game, rons.map((c) => c.seat), by, tile, kan);
+  }
 
   // Only one seat can hold the pair for a pon, so these never compete.
   const strong = said("pon")[0] ?? said("kan")[0];
@@ -516,6 +529,7 @@ function settle(game: Game): GameEvent[] {
   // Nobody won, so whoever could have has now let it go by.
   for (const [index, seat] of game.seats.entries()) {
     if (index === by || !seat.waits.includes(kindOf(tile))) continue;
+    if (kan && !claims.some((c) => c.seat === index && c.ron)) continue;
     seat.missed = true;
     if (seat.riichi !== "none") seat.missedForGood = true;
   }
@@ -594,13 +608,13 @@ function declareKan(game: Game, seat: number, kind: Kind): Result {
   game.drawn = null;
   const event: GameEvent = { type: "kan", by: player.id };
   const pon = player.melds.find((m) => m.type === "pon" && kindOf(m.tiles[0]) === kind);
-  if (!pon) {
+  if (pon) {
+    Object.assign(pon, { type: "addedKan", tiles: [...pon.tiles, ...tiles] } satisfies Partial<Meld>);
+  } else {
     player.melds.push({ type: "closedKan", tiles, from: seat });
-    return [event, ...completeKan(game, seat)];
+    if (!isOrphan(kind)) return [event, ...completeKan(game, seat)];
   }
-  // Anyone waiting for it may rob the kan.
-  Object.assign(pon, { type: "addedKan", tiles: [...pon.tiles, ...tiles] } satisfies Partial<Meld>);
-  offer(game, seat, tiles[0], true);
+  offer(game, seat, tiles[0], pon ? "added" : "closed");
   return [event, ...settle(game)];
 }
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ClientMessage } from "../src/game/protocol.ts";
+import { parseKinds } from "../src/game/tiles.ts";
 import {
   createRoom,
   drop,
@@ -183,6 +184,54 @@ describe("room", () => {
     expect(tick(room, due.at - 1, rng)).toBeNull();
     expect(tick(room, due.at, rng)).not.toBeNull();
     expect(viewFor(room, a).players.find((p) => p.id === b)?.auto).toBe(true);
+    seat(room, "b");
+    expect(viewFor(room, a).players.find((p) => p.id === b)?.auto).toBe(false);
+  });
+
+  it.each(["turn", "claim"] as const)("takes over a timed seat after its first %s timeout", (phase) => {
+    const room = createRoom("1234", 0);
+    const a = seat(room, "a");
+    const b = seat(room, "b");
+    must(room, a, { t: "settings", turnLimit: 15 });
+    must(room, a, { t: "start" });
+    const game = giveTurn(room, b);
+    const bSeat = game.turn;
+    const hand = parseKinds("234m345p22s67888s").map((kind, i, kinds) => kind * 4 + i - kinds.indexOf(kind));
+    const drawn = parseKinds("1z")[0] * 4;
+    game.seats[bSeat].hand = hand;
+    game.drawn = drawn;
+    if (phase === "claim") {
+      const by = (bSeat + game.seats.length - 1) % game.seats.length;
+      const tile = hand.at(-1)! + 1;
+      Object.assign(game, {
+        phase: "claim",
+        turn: by,
+        drawn: null,
+        offer: { tile, by, kan: false },
+        claims: [{ seat: bSeat, ron: false, pon: [hand.slice(-2)], chi: [], kan: true, answer: null }],
+      });
+    }
+
+    const droppedAt = room.openedAt;
+    drop(room, b, droppedAt);
+    const timeout = droppedAt + (phase === "turn" ? 15_000 : 10_000);
+    expect(nextAction(room)).toMatchObject({ at: timeout, why: "late" });
+    expect(tick(room, timeout, rng)?.events[0]).toMatchObject(
+      phase === "turn" ? { type: "discard", by: b, tile: drawn } : { type: "draw", by: b },
+    );
+    expect(viewFor(room, a).players.find((p) => p.id === b)?.auto).toBe(false);
+
+    giveTurn(room, b).drawn = drawn;
+    // The next choice can open before or after the grace period has expired.
+    room.openedAt = Math.max(room.busyUntil, droppedAt + (phase === "turn" ? 19_000 : 25_000));
+    const takeover = phase === "turn" ? droppedAt + 20_000 : room.openedAt;
+    expect(nextAction(room)).toMatchObject({ seat: bSeat, at: takeover, why: "dropped" });
+    expect(tick(room, takeover - 1, () => 0)).toBeNull();
+    expect(tick(room, takeover, () => 0)?.events[0]).toMatchObject({ type: "riichi", by: b });
+    expect(viewFor(room, a).players.find((p) => p.id === b)?.auto).toBe(true);
+
+    giveTurn(room, b);
+    expect(nextAction(room)!.at).toBeLessThan(room.openedAt + 15_000);
     seat(room, "b");
     expect(viewFor(room, a).players.find((p) => p.id === b)?.auto).toBe(false);
   });
