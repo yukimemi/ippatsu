@@ -38,8 +38,8 @@ import {
 import { DEFAULT_RULES, mergeRules, type Rules } from "../src/game/rules.ts";
 import { EAST } from "../src/game/tiles.ts";
 
-/** How long the table waits for someone who dropped before the CPU steps in. */
-const DROPPED_MS = 20_000;
+/** How long after a phone was last heard from the CPU steps in for it. */
+const DROPPED_MS = 60_000;
 /** After a riichi there is nothing to decide, but the tile should still be seen. */
 const AUTO_MS = 650;
 /** A finished hand moves on by itself, in case somebody put their phone down. */
